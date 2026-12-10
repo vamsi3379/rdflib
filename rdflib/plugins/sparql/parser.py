@@ -1503,9 +1503,10 @@ DescribeQuery = Comp(
 )
 
 # [29] Update ::= Prologue ( Update1 ( ';' Update )? )?
-Update = Forward()
-Update <<= ParamList("prologue", Prologue) + Optional(
-    ParamList("request", Update1) + Optional(";" + Update)
+Update = ParamList("prologue", Prologue) + Optional(
+    ParamList("request", Update1)
+    + ZeroOrMore(";" + ParamList("prologue", Prologue) + ParamList("request", Update1))
+    + Optional(";" + ParamList("prologue", Prologue))
 )
 
 

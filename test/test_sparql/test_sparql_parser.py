@@ -9,7 +9,7 @@ import pytest
 from rdflib import Graph, Literal, URIRef, Variable
 from rdflib.namespace import XSD, Namespace
 from rdflib.plugins.sparql.algebra import translateQuery
-from rdflib.plugins.sparql.parser import parseQuery
+from rdflib.plugins.sparql.parser import parseQuery, parseUpdate
 from rdflib.plugins.sparql.processor import processUpdate
 from rdflib.term import Node
 
@@ -83,6 +83,32 @@ class TestSPARQLParser:
         outer_end = query.index("}", inner_end) + 1
         assert inner_services[0].service_string == query[inner_start:inner_end]
         assert outer_service.service_string == query[outer_start:outer_end]
+
+    def test_update_many_operations_recursionlimit(self) -> None:
+        # Regression test for https://github.com/RDFLib/rdflib/issues/3710
+        from pyparsing import ParseException
+
+        count = 200
+        operations = ";\n".join(
+            f"PREFIX ex{i}: <urn:ex{i}:> INSERT DATA {{ GRAPH <urn:g{i}> {{ ex{i}:s ex{i}:p {i} }} }}"
+            for i in range(count)
+        )
+        parsed = parseUpdate(operations + ";")
+        assert len(parsed.request) == count
+        assert len(parsed.prologue) == count + 1
+
+        graph = Graph()
+        graph.update(
+            ";\n".join(
+                f"INSERT DATA {{ <urn:s{i}> <urn:p> {i} }}" for i in range(count)
+            )
+        )
+        assert len(graph) == count
+
+        with pytest.raises(ParseException):
+            parseUpdate(
+                "INSERT DATA { <urn:s> <urn:p> 1 }; ; INSERT DATA { <urn:s> <urn:p> 2 }"
+            )
 
 
 # A raw TAB is allowed inside every SPARQL string literal form, see
